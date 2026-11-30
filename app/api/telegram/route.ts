@@ -9,28 +9,25 @@ const escapeHtml = (value: unknown) =>
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { ticket, chatId } = body;
-
-    if (!ticket) {
-      return NextResponse.json(
-        { error: 'Falta el objeto ticket en la petición' },
-        { status: 400 }
-      );
-    }
+    const { ticket, chatId, mensaje, message } = body;
 
     const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
-    const destino = (chatId ? String(chatId).trim() : '') || process.env.TELEGRAM_CHAT_ID?.trim();
+    const destino =
+      (chatId ? String(chatId).trim() : '') || process.env.TELEGRAM_CHAT_ID?.trim();
 
     if (!token || !destino) {
       return NextResponse.json(
-        { error: 'Faltan las claves de Telegram (TELEGRAM_BOT_TOKEN o chat_id)' },
+        { error: 'Faltan las claves de Telegram (TELEGRAM_BOT_TOKEN o chatId)' },
         { status: 500 }
       );
     }
 
-    const montoFormateado = Number(ticket.monto ?? 0).toFixed(2);
+    let textoEnviar = '';
+    let parseMode: 'HTML' | undefined = undefined;
 
-    const mensaje = `
+    if (ticket) {
+      const montoFormateado = Number(ticket.monto ?? 0).toFixed(2);
+      textoEnviar = `
 <pre>
 ================================
       PREPARATORIA UDL
@@ -55,15 +52,28 @@ SALDO ACTUAL:      ${escapeHtml(ticket.nuevoSaldo)} viajes
 ================================
 </pre>
 `.trim();
+      parseMode = 'HTML';
+    } else if (mensaje || message) {
+      textoEnviar = String(mensaje || message);
+    } else {
+      return NextResponse.json(
+        { error: 'Falta el objeto ticket o el texto del mensaje' },
+        { status: 400 }
+      );
+    }
+
+    const payload: Record<string, string> = {
+      chat_id: destino,
+      text: textoEnviar,
+    };
+    if (parseMode) {
+      payload.parse_mode = parseMode;
+    }
 
     const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: destino,
-        text: mensaje,
-        parse_mode: 'HTML',
-      }),
+      body: JSON.stringify(payload),
     });
 
     const data = await res.json();
