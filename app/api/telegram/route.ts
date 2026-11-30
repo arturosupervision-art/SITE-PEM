@@ -9,7 +9,7 @@ const escapeHtml = (value: unknown) =>
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { ticket, chatId, mensaje, message } = body;
+    const { ticket, chatId, text, mensaje, message } = body;
 
     const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
     const destino =
@@ -53,8 +53,8 @@ SALDO ACTUAL:      ${escapeHtml(ticket.nuevoSaldo)} viajes
 </pre>
 `.trim();
       parseMode = 'HTML';
-    } else if (mensaje || message) {
-      textoEnviar = String(mensaje || message);
+    } else if (text || mensaje || message) {
+      textoEnviar = String(text || mensaje || message);
     } else {
       return NextResponse.json(
         { error: 'Falta el objeto ticket o el texto del mensaje' },
