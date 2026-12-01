@@ -81,7 +81,7 @@ export default function Coordinador() {
           nombre_completo,
           matricula,
           telegram_chat_id,
-          tutor2_telegram_chat_id
+          chat_id_telegram_2
         )
       `)
       .order('fecha_hora', { ascending: false })
@@ -128,7 +128,7 @@ export default function Coordinador() {
     const nombreAlumno = registro.alumnos?.nombre_completo || 'Sin Nombre';
     const chatIds = [
       registro.alumnos?.telegram_chat_id,
-      registro.alumnos?.tutor2_telegram_chat_id,
+      registro.alumnos?.chat_id_telegram_2,
     ].filter(Boolean);
 
     if (chatIds.length === 0) {
