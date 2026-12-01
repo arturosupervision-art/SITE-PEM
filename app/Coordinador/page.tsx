@@ -72,7 +72,7 @@ export default function Coordinador() {
   const [busqueda, setBusqueda] = useState('');
 
   const cargarRegistros = async () => {
-    // CORRECCIÓN 1: Hacemos un JOIN con la tabla alumnos para obtener nombre y matrícula
+    // CORRECCIÓN 1: Hacemos un JOIN con la tabla alumnos para obtener nombre, matrícula y Telegram
     const { data, error } = await supabase
       .from('registros_transporte')
       .select(`
@@ -80,7 +80,8 @@ export default function Coordinador() {
         alumnos (
           nombre_completo,
           matricula,
-          telefono_tutor
+          telegram_chat_id,
+          tutor2_telegram_chat_id
         )
       `)
       .order('fecha_hora', { ascending: false })
@@ -123,34 +124,53 @@ export default function Coordinador() {
     return new Date(fechaUTC).toLocaleString('es-MX', { timeZone: 'America/Mexico_City' });
   };
 
-  const notificarWhatsApp = (registro: any) => {
-    // Extraemos datos cruzados
+  const notificarTelegram = async (registro: any) => {
     const nombreAlumno = registro.alumnos?.nombre_completo || 'Sin Nombre';
-    const telefonoTutor = registro.alumnos?.telefono_tutor || '';
-    
-    // Formatear Fecha y Hora Correctamente
+    const chatIds = [
+      registro.alumnos?.telegram_chat_id,
+      registro.alumnos?.tutor2_telegram_chat_id,
+    ].filter(Boolean);
+
+    if (chatIds.length === 0) {
+      alert(`⚠️ El alumno ${nombreAlumno} no tiene ningún Telegram vinculado.`);
+      return;
+    }
+
     const fechaUtc = registro.fecha_hora.endsWith('Z') ? registro.fecha_hora : `${registro.fecha_hora}Z`;
     const objFecha = new Date(fechaUtc);
     const fecha = objFecha.toLocaleDateString('es-MX', { timeZone: 'America/Mexico_City' });
     const hora = objFecha.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Mexico_City' });
-    
-    const unidad = registro.unidad_transporte || '1';
-    // CORRECCIÓN 2: Generar enlace dinámico
-    const ubicacion = (registro.latitud && registro.longitud) 
-      ? `https://maps.google.com/?q=${registro.latitud},${registro.longitud}` 
-      : 'No disponible';
-      
-    const movimiento = registro.tipo_movimiento ? registro.tipo_movimiento.toUpperCase() : 'MOVIMIENTO';
-    
-    const mensaje = `*SITE-PEM: Aviso de Transporte*\n\nEstimado tutor, le informamos que el alumno *${nombreAlumno}* ha registrado un *${movimiento}*.\n\n*Detalles del movimiento:*\n- *Hora:* ${hora}\n- *Fecha:* ${fecha}\n- *Unidad:* Autobús ${unidad}\n- *Ubicación:* ${ubicacion}\n\n_Mensaje automático del Sistema de Control SITE-PEM._`;
 
-    const numeroLimpio = telefonoTutor ? telefonoTutor.replace(/\D/g, '') : '';
-    
-    const url = numeroLimpio 
-      ? `https://wa.me/${numeroLimpio}?text=${encodeURIComponent(mensaje)}`
-      : `https://wa.me/?text=${encodeURIComponent(mensaje)}`;
-      
-    window.open(url, '_blank');
+    const unidad = registro.unidad_transporte || 'Autobús 1';
+    const ubicacion = (registro.latitud && registro.longitud)
+      ? `<a href="https://maps.google.com/?q=${registro.latitud},${registro.longitud}">Ver ubicación en Google Maps</a>`
+      : 'No disponible';
+
+    const movimiento = registro.tipo_movimiento ? registro.tipo_movimiento.toUpperCase() : 'MOVIMIENTO';
+
+    const texto =
+      `🚌 <b>SITE-PEM: Aviso de Transporte</b>\n\n` +
+      `Estimado tutor, le informamos que el alumno <b>${nombreAlumno}</b> ha registrado un <b>${movimiento}</b>.\n\n` +
+      `<b>Detalles del movimiento:</b>\n` +
+      `🕒 <b>Hora:</b> ${hora}\n` +
+      `📅 <b>Fecha:</b> ${fecha}\n` +
+      `🚍 <b>Unidad:</b> ${unidad}\n` +
+      `📍 <b>Ubicación:</b> ${ubicacion}\n\n` +
+      `<i>Mensaje enviado desde Coordinación SITE-PEM.</i>`;
+
+    try {
+      for (const chatId of chatIds) {
+        await fetch('/api/telegram', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ chatId, text: texto }),
+        });
+      }
+      alert(`✅ Notificación enviada por Telegram a los tutores de ${nombreAlumno}.`);
+    } catch (err) {
+      console.error('Error enviando Telegram:', err);
+      alert('❌ Error al enviar la notificación por Telegram.');
+    }
   };
 
   // NUEVA LÓGICA DE FILTRADO
@@ -158,8 +178,9 @@ export default function Coordinador() {
     if (!busqueda) return true;
     const termino = busqueda.toLowerCase();
     const nombre = (registro.alumnos?.nombre_completo || '').toLowerCase();
+    const matricula = (registro.alumnos?.matricula || '').toLowerCase();
     const fechaStr = obtenerHoraCorregida(registro.fecha_hora).toLowerCase();
-    return nombre.includes(termino) || fechaStr.includes(termino);
+    return nombre.includes(termino) || matricula.includes(termino) || fechaStr.includes(termino);
   });
 
   // ==========================================
@@ -362,7 +383,7 @@ export default function Coordinador() {
                           </span>
                         </td>
                         <td className="px-6 py-4 font-bold text-slate-400">
-                          Autobús {registro.unidad_transporte || '1'}
+                          {registro.unidad_transporte || 'Autobús 1'}
                         </td>
                         <td className="px-6 py-4 text-center">
                           {enlaceGPS ? (
@@ -382,10 +403,10 @@ export default function Coordinador() {
                         </td>
                         <td className="px-6 py-4 text-center">
                           <button
-                            onClick={() => notificarWhatsApp(registro)}
+                            onClick={() => notificarTelegram(registro)}
                             className="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-colors w-full border border-emerald-500/50 shadow-sm"
                           >
-                            💬 Notificar
+                            ✈️ Notificar
                           </button>
                         </td>
                       </tr>
