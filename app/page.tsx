@@ -208,10 +208,9 @@ export default function ModuloCajaViajes() {
   const enviarReciboTelegram = async (alumnoId: string, ticket: any) => {
     setEstadoTelegram({ tipo: 'enviando', texto: '⏳ Enviando recibo a Telegram...' })
     try {
-      // Consulta fresca a Supabase usando las columnas reales de la tabla alumnos
       const { data: alumnoFresco, error: errDb } = await supabase
         .from('alumnos')
-        .select('telegram_chat_id, tutor2_telegram_chat_id')
+        .select('telegram_chat_id, chat_id_telegram_2')
         .eq('id', alumnoId)
         .maybeSingle()
 
@@ -223,7 +222,7 @@ export default function ModuloCajaViajes() {
 
       const chatIds = Array.from(
         new Set(
-          [alumnoFresco.telegram_chat_id, alumnoFresco.tutor2_telegram_chat_id]
+          [alumnoFresco.telegram_chat_id, alumnoFresco.chat_id_telegram_2]
             .filter(Boolean)
             .map((id) => String(id).trim())
             .filter((id) => id.length > 0)
@@ -231,7 +230,7 @@ export default function ModuloCajaViajes() {
       )
 
       if (chatIds.length === 0) {
-        setEstadoTelegram({ tipo: 'error', texto: '⚠️ Alumno sin Telegram vinculado (telegram_chat_id vacío).' })
+        setEstadoTelegram({ tipo: 'error', texto: '⚠️ Alumno sin Telegram vinculado.' })
         return
       }
 
@@ -272,7 +271,6 @@ export default function ModuloCajaViajes() {
       setEstadoTelegram({ tipo: 'error', texto: '❌ Error de red al enviar a Telegram.' })
     }
   }
-
   // ================= FUNCIONES DE VIAJES Y VENTAS =================
   const venderBoletos = async (alumno: any, cantidadAgregar: number, concepto: string) => {
     if (!turnoActual) return alert('Debes abrir la caja primero')
