@@ -3,8 +3,6 @@ import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../lib/supabase';
 import { Scanner } from '@yudiel/react-qr-scanner'; 
 
-const TELEGRAM_TOKEN = process.env.NEXT_PUBLIC_TELEGRAM_BOT_TOKEN || "9131903626:AAHjpseZINY4Ds3AByYzOooaWWR97Kge9IY";
-
 export default function PantallaChofer() {
   // ==========================================
   // ESTADOS Y LÓGICA DE AUTENTICACIÓN / LOGIN
@@ -138,6 +136,7 @@ export default function PantallaChofer() {
   const [alumnoActual, setAlumnoActual] = useState<any>(null);
   const [mostrarCamara, setMostrarCamara] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const procesandoRef = useRef(false);
 
   const [modoRuta, setModoRuta] = useState<'ASCENSO' | 'DESCENSO' | null>(null);
   const [ubicacion, setUbicacion] = useState<{ lat: number; lng: number; } | null>(null);
@@ -245,13 +244,12 @@ export default function PantallaChofer() {
 
     for (const chatId of chatIds) {
       try {
-        await fetch(`https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage`, {
+        await fetch('/api/telegram', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            chat_id: chatId,
+            chatId,
             text: texto,
-            parse_mode: 'HTML',
           }),
         });
       } catch (err) {
@@ -261,6 +259,8 @@ export default function PantallaChofer() {
   };
 
   const procesarCodigo = async (codigoEntrada: any) => {
+    if (procesandoRef.current) return;
+
     let codigo = '';
     if (typeof codigoEntrada === 'string') {
       codigo = codigoEntrada;
@@ -272,6 +272,8 @@ export default function PantallaChofer() {
 
     const codigoLimpio = codigo.trim();
     if (!codigoLimpio) return;
+
+    procesandoRef.current = true;
     setBusquedaManual('');
 
     try {
@@ -279,7 +281,7 @@ export default function PantallaChofer() {
       let { data: alumno, error: errorAlumno } = await supabase
         .from('alumnos')
         .select('*')
-        .or(`nfc_uid.ilike."${codigoLimpio}",codigo_qr_vinculado.eq."${codigoLimpio}",matricula.eq."${codigoLimpio}"`)
+        .or(`nfc_uid.ilike."${codigoLimpio}",codigo_qr.eq."${codigoLimpio}",codigo_qr_vinculado.eq."${codigoLimpio}",matricula.eq."${codigoLimpio}"`)
         .maybeSingle();
 
       if (errorAlumno || !alumno) {
@@ -319,7 +321,7 @@ export default function PantallaChofer() {
       }
 
       const enlaceMaps = gpsActual ? `https://maps.google.com/?q=${gpsActual.lat},${gpsActual.lng}` : '';
-      const fechaHoraMexico = new Date().toLocaleString('sv-SE', { timeZone: 'America/Mexico_City' }).replace(' ', 'T');
+      const fechaHoraUTC = new Date().toISOString();
 
       const { error: errorRegistro } = await supabase
         .from('registros_transporte')
@@ -333,9 +335,9 @@ export default function PantallaChofer() {
           latitud: gpsActual ? gpsActual.lat : null,
           longitud: gpsActual ? gpsActual.lng : null,
           ubicacion_gps: enlaceMaps,
-          unidad_transporte: 'Autobús 1',
+          unidad_transporte: rutaOsoMovil || 'Autobús 1',
           registrado_por: choferInfo?.id || null,
-          fecha_hora: fechaHoraMexico,
+          fecha_hora: fechaHoraUTC,
           es_emergencia: false
         }]);
 
@@ -375,11 +377,14 @@ export default function PantallaChofer() {
       reproducirSonido('ERROR');
       setEstadoPantalla('ERROR');
       setMensaje(`❌ Error de conexión: ${err?.message || 'Sistemas no disponibles'}`);
+    } finally {
+      procesandoRef.current = false;
     }
   };
 
   const autorizarEmergencia = async () => {
-    if (!alumnoActual) return;
+    if (!alumnoActual || procesandoRef.current) return;
+    procesandoRef.current = true;
     try {
       const gpsActual = ubicacion;
       const nuevoSaldo = alumnoActual.boletos_disponibles - 1; 
@@ -396,7 +401,7 @@ export default function PantallaChofer() {
       }
 
       const enlaceMaps = gpsActual ? `https://maps.google.com/?q=${gpsActual.lat},${gpsActual.lng}` : '';
-      const fechaHoraMexico = new Date().toLocaleString('sv-SE', { timeZone: 'America/Mexico_City' }).replace(' ', 'T');
+      const fechaHoraUTC = new Date().toISOString();
 
       const { error: errorRegistro } = await supabase
         .from('registros_transporte')
@@ -410,9 +415,9 @@ export default function PantallaChofer() {
           latitud: gpsActual ? gpsActual.lat : null,
           longitud: gpsActual ? gpsActual.lng : null,
           ubicacion_gps: enlaceMaps,
-          unidad_transporte: 'Autobús 1',
+          unidad_transporte: rutaOsoMovil || 'Autobús 1',
           registrado_por: choferInfo?.id || null,
-          fecha_hora: fechaHoraMexico,
+          fecha_hora: fechaHoraUTC,
           es_emergencia: true 
         }]);
 
@@ -445,6 +450,8 @@ export default function PantallaChofer() {
     } catch (err: any) {
       setEstadoPantalla('ERROR');
       setMensaje(`❌ Ocurrió un error inesperado`);
+    } finally {
+      procesandoRef.current = false;
     }
   };
 
