@@ -1,94 +1,71 @@
-import { NextResponse } from 'next/server';
-
-const escapeHtml = (value: unknown) =>
-  String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+import { NextResponse } from 'next/server'
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const { ticket, chatId, text, mensaje, message } = body;
+    const { chatId, ticket } = await req.json()
+    const token = process.env.TELEGRAM_BOT_TOKEN
 
-    const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
-    const destino =
-      (chatId ? String(chatId).trim() : '') || process.env.TELEGRAM_CHAT_ID?.trim();
-
-    if (!token || !destino) {
+    if (!token) {
       return NextResponse.json(
-        { error: 'Faltan las claves de Telegram (TELEGRAM_BOT_TOKEN o chatId)' },
+        { error: 'Falta TELEGRAM_BOT_TOKEN en variables de entorno' },
         { status: 500 }
-      );
+      )
     }
 
-    let textoEnviar = '';
-    let parseMode: 'HTML' | undefined = undefined;
-
-    if (ticket) {
-      const montoFormateado = Number(ticket.monto ?? 0).toFixed(2);
-      textoEnviar = `
-<pre>
-================================
-      PREPARATORIA UDL
-    TRANSPORTE ESCOLAR
-================================
-Folio:  ${escapeHtml(ticket.folio)}
-Fecha:  ${escapeHtml(ticket.fecha)}
-Cajero: ${escapeHtml(ticket.cajero)}
---------------------------------
-ALUMNO:
-${escapeHtml(ticket.alumno)}
-Matrícula: ${escapeHtml(ticket.matricula)}
---------------------------------
-CONCEPTO
-Viajes / Boletos:  ${escapeHtml(ticket.cantidad)} pza(s)
-TOTAL PAGADO:      $${montoFormateado} MXN
---------------------------------
-SALDO ACTUAL:      ${escapeHtml(ticket.nuevoSaldo)} viajes
-================================
-   ¡Gracias por tu compra!
-    Comprobante Digital
-================================
-</pre>
-`.trim();
-      parseMode = 'HTML';
-    } else if (text || mensaje || message) {
-      textoEnviar = String(text || mensaje || message);
-    } else {
+    if (!chatId || !ticket) {
       return NextResponse.json(
-        { error: 'Falta el objeto ticket o el texto del mensaje' },
+        { error: 'Faltan datos de chatId o ticket' },
         { status: 400 }
-      );
+      )
     }
 
-    const payload: Record<string, string> = {
-      chat_id: destino,
-      text: textoEnviar,
-    };
-    if (parseMode) {
-      payload.parse_mode = parseMode;
+    const mensaje = [
+      `🚌 <b>PREPARATORIA ESTADO DE MÉXICO</b>`,
+      `<i>Sistema de Transporte Escolar (SITE)</i>`,
+      ``,
+      `Estimado tutor, le informamos que el alumno <b>${ticket.alumno}</b> realizó una compra de viajes.`,
+      ``,
+      `🧾 <b>COMPROBANTE DIGITAL</b>`,
+      `━━━━━━━━━━━━━━━━━━━━`,
+      `📌 <b>Folio:</b> <code>${ticket.folio}</code>`,
+      `📅 <b>Fecha:</b> ${ticket.fecha}`,
+      `🆔 <b>Matrícula:</b> ${ticket.matricula || 'N/A'}`,
+      `🎟️ <b>Compra:</b> ${ticket.cantidad} viaje(s)`,
+      `💵 <b>Total pagado:</b> $${Number(ticket.monto).toFixed(2)} MXN`,
+      `━━━━━━━━━━━━━━━━━━━━`,
+      `✅ <b>Saldo disponible:</b> <b>${ticket.nuevoSaldo} viaje(s)</b>`,
+      ``,
+      `<i>Atendido por: ${ticket.cajero || 'Caja'}</i>`
+    ].join('\n')
+
+    const telegramRes = await fetch(
+      `https://api.telegram.org/bot${token}/sendMessage`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: mensaje,
+          parse_mode: 'HTML'
+        })
+      }
+    )
+
+    const data = await telegramRes.json()
+
+    if (!telegramRes.ok) {
+      return NextResponse.json(
+        { error: data.description || 'Error en API de Telegram' },
+        { status: telegramRes.status }
+      )
     }
 
-    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-
-    const data = await res.json();
-
-    if (!res.ok) {
-      console.error('Error de Telegram API:', data);
-      return NextResponse.json({ error: data.description || data }, { status: 400 });
-    }
-
-    return NextResponse.json({ ok: true, messageId: data.result?.message_id });
+    return NextResponse.json({ ok: true })
   } catch (error) {
-    console.error('Error interno en /api/telegram:', error);
+    console.error('Error en /api/telegram:', error)
     return NextResponse.json(
-      { error: 'Error al enviar a Telegram', details: String(error) },
+      { error: 'Error interno al enviar a Telegram' },
       { status: 500 }
-    );
+    )
   }
 }
