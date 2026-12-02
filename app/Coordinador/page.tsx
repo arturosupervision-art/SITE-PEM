@@ -116,12 +116,18 @@ export default function Coordinador() {
     };
   }, [usuarioLogueado]);
 
+  // Helper para respetar la hora local sin restar 6 horas de más
+  const parsearFechaLocal = (fechaString: string) => {
+    if (!fechaString) return null;
+    const limpia = fechaString.replace(/(Z|[+-]\d{2}:\d{2})$/, '');
+    return new Date(limpia);
+  };
+
   // CORRECCIÓN 3: Ajuste de Zona Horaria
   const obtenerHoraCorregida = (fechaString: string) => {
-    if (!fechaString) return 'Sin fecha';
-    // Se fuerza UTC agregando Z si no lo trae, para que JS convierta a la hora local correctamente
-    const fechaUTC = fechaString.endsWith('Z') ? fechaString : `${fechaString}Z`;
-    return new Date(fechaUTC).toLocaleString('es-MX', { timeZone: 'America/Mexico_City' });
+    const objFecha = parsearFechaLocal(fechaString);
+    if (!objFecha || isNaN(objFecha.getTime())) return 'Sin fecha';
+    return objFecha.toLocaleString('es-MX');
   };
 
   const notificarTelegram = async (registro: any) => {
@@ -136,10 +142,9 @@ export default function Coordinador() {
       return;
     }
 
-    const fechaUtc = registro.fecha_hora.endsWith('Z') ? registro.fecha_hora : `${registro.fecha_hora}Z`;
-    const objFecha = new Date(fechaUtc);
-    const fecha = objFecha.toLocaleDateString('es-MX', { timeZone: 'America/Mexico_City' });
-    const hora = objFecha.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Mexico_City' });
+    const objFecha = parsearFechaLocal(registro.fecha_hora) || new Date();
+    const fecha = objFecha.toLocaleDateString('es-MX');
+    const hora = objFecha.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
 
     const unidad = registro.unidad_transporte || 'Autobús 1';
     const ubicacion = (registro.latitud && registro.longitud)
