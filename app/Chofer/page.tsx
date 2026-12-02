@@ -597,4 +597,57 @@ export default function PantallaChofer() {
         {modoRuta && estadoPantalla === 'ADVERTENCIA_SALDO' && (
           <div className="bg-amber-950/80 border-4 border-amber-500 p-8 rounded-3xl shadow-2xl space-y-4">
             <div className="w-24 h-24 bg-amber-500 rounded-full flex items-center justify-center mx-auto text-slate-950 text-6xl font-bold shadow-lg">!</div>
-            <h2 className="text-3xl font-extrabold text-
+            <h2 className="text-3xl font-extrabold text-amber-400">SIN SALDO</h2>
+            <p className="text-lg font-bold text-slate-200">{mensaje}</p>
+            {alumnoActual && (
+              <div className="bg-slate-900/80 p-4 rounded-xl border border-amber-500/40 space-y-1">
+                <p className="text-xl font-bold text-white uppercase">{alumnoActual.nombre_completo}</p>
+                <p className="text-sm text-slate-300">Matrícula: {alumnoActual.matricula}</p>
+                <div className="mt-3 inline-block bg-amber-500/20 border border-amber-500 text-amber-300 px-4 py-1.5 rounded-full font-bold text-sm">
+                  ⚠️ Saldo Actual: {alumnoActual.boletos_disponibles}
+                </div>
+              </div>
+            )}
+            <div className="flex flex-col gap-3 mt-6">
+              <button onClick={autorizarEmergencia} className="w-full bg-amber-600 hover:bg-amber-500 text-white font-bold py-4 rounded-xl text-lg shadow-lg transition-colors flex items-center justify-center gap-2">⚠️ Autorizar Viaje de Emergencia</button>
+              <button onClick={() => { setEstadoPantalla('ESPERANDO'); setAlumnoActual(null); }} className="w-full bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold py-3 rounded-xl transition-colors">❌ Denegar Abordaje</button>
+            </div>
+          </div>
+        )}
+
+        {modoRuta && estadoPantalla === 'EXITO' && (
+          <div className="bg-emerald-950/80 border-4 border-emerald-500 p-8 rounded-3xl shadow-2xl space-y-4">
+            <div className="w-24 h-24 bg-emerald-500 rounded-full flex items-center justify-center mx-auto text-slate-950 text-5xl font-bold shadow-lg">✓</div>
+            <h2 className="text-3xl font-extrabold text-emerald-400">{mensaje.includes('Emergencia') ? 'VIAJE AUTORIZADO' : (modoRuta === 'ASCENSO' ? '¡ACCESO AUTORIZADO!' : '¡DESCENSO REGISTRADO!')}</h2>
+            {alumnoActual && (
+              <div className="bg-slate-900/80 p-4 rounded-xl border border-emerald-500/40 space-y-1">
+                <p className="text-xl font-bold text-white uppercase">{alumnoActual.nombre_completo}</p>
+                <p className="text-sm text-slate-300">Matrícula: {alumnoActual.matricula}</p>
+                <div className={`mt-3 inline-block px-4 py-1.5 rounded-full font-bold text-sm ${alumnoActual.boletos_disponibles < 0 ? 'bg-red-500/20 border border-red-500 text-red-300' : 'bg-emerald-500/20 border border-emerald-500 text-emerald-300'}`}>🎟️ Saldo Restante: {alumnoActual.boletos_disponibles} Boletos</div>
+              </div>
+            )}
+            <button onClick={() => { setEstadoPantalla('ESPERANDO'); setAlumnoActual(null); }} className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 rounded-xl text-lg shadow-lg mt-4 transition-colors">Siguiente Alumno ➡️</button>
+          </div>
+        )}
+
+        {modoRuta && estadoPantalla === 'ERROR' && (
+          <div className="bg-red-950/80 border-4 border-red-500 p-8 rounded-3xl shadow-2xl space-y-4">
+            <div className="w-24 h-24 bg-red-500 rounded-full flex items-center justify-center mx-auto text-white text-5xl font-bold shadow-lg">✕</div>
+            <h2 className="text-3xl font-extrabold text-red-400">ERROR REGISTRADO</h2>
+            <p className="text-lg font-bold text-slate-200">{mensaje}</p>
+            {alumnoActual && (
+              <div className="bg-slate-900/80 p-4 rounded-xl border border-red-500/40 space-y-1">
+                <p className="text-lg font-bold text-white uppercase">{alumnoActual.nombre_completo}</p>
+              </div>
+            )}
+            <button onClick={() => { setEstadoPantalla('ESPERANDO'); setAlumnoActual(null); }} className="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-4 rounded-xl text-lg shadow-lg mt-4 transition-colors">Intentar de Nuevo 🔄</button>
+          </div>
+        )}
+      </section>
+
+      <footer className="text-center py-4">
+        <p className="text-xs text-slate-500 font-medium">System by <span className="text-slate-400">Arturo Diaz</span></p>
+      </footer>
+    </main>
+  );
+}
